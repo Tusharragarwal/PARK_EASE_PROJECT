@@ -1,0 +1,8 @@
+[
+{"id":"F1","name":"City Centre","location":"Coimbatore","types":["Car","Bike"],"rate":40},
+{"id":"F2","name":"Tech Park","location":"Coimbatore","types":["Car","EV"],"rate":50},
+{"id":"F3","name":"Metro Plaza","location":"Chennai","types":["Car","Bike","EV"],"rate":60},
+{"id":"F4","name":"Mall Square","location":"Chennai","types":["Car","Bike"],"rate":45},
+{"id":"F5","name":"Business Bay","location":"Bengaluru","types":["Car"],"rate":70},
+{"id":"F6","name":"Airport Hub","location":"Bengaluru","types":["Car","Bike","EV"],"rate":80}
+]

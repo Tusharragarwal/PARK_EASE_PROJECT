@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ParkEase - Smart Parking</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#home"><span class="logo">P</span> ParkEase</a>
+  <nav aria-label="Main"><a href="#home">Home</a><a href="#find">Find Parking</a><a href="#mine">My Reservations</a><a href="#about">About</a></nav>
+  <span id="version" class="badge" aria-label="Release version"></span>
+</header>
+<main>
+<p id="msg" role="status" aria-live="polite"></p>
+
+<section id="home">
+  <div class="hero" id="find">
+    <h1>Find your parking space</h1>
+    <p>Search, reserve and park with confidence.</p>
+    <form id="search">
+      <label>Location<input id="loc" placeholder="Coimbatore"></label>
+      <label>Vehicle<select id="type"><option>Car</option><option>Bike</option><option>EV</option></select></label>
+      <label>Arrival<input id="date" type="datetime-local"></label>
+      <label>Hours<input id="hours" type="number" min="1" value="3"></label>
+      <button>Find Parking</button>
+    </form>
+  </div>
+
+  <div id="results" class="grid"></div>
+
+  <div id="slotpanel" class="two" hidden>
+    <div class="panel">
+      <h2>Select Parking Slot</h2>
+      <div id="slots"></div>
+      <p class="legend"><span class="l-free">Available</span><span class="l-occ">Occupied</span><span class="l-sel">Selected</span></p>
+    </div>
+    <div class="panel">
+      <h2>Reservation Summary</h2>
+      <div class="row"><span>Parking facility</span><b id="s-fac">-</b></div>
+      <div class="row"><span>Selected slot</span><b id="s-slot">-</b></div>
+      <div class="row"><span>Vehicle type</span><b id="s-veh">-</b></div>
+      <div class="row"><span>Duration</span><b id="s-dur">-</b></div>
+      <div class="row"><span>Hourly rate</span><b id="s-rate">-</b></div>
+      <div class="row total"><span>Total charge</span><b id="s-total">₹0</b></div>
+      <label>Your name<input id="cname" autocomplete="off"></label>
+      <label>Vehicle number<input id="plate" autocomplete="off"></label>
+      <button id="confirm" type="button" class="wide">Confirm Reservation</button>
+    </div>
+  </div>
+</section>
+
+<section id="mine" hidden><div class="panel"><h2>My Reservations</h2><ul id="reslist"></ul></div></section>
+<section id="about" hidden><div class="panel"><h2>About</h2><p>ParkEase is a fictional demo. Reservations are simulated in your browser only.</p></div></section>
+</main>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
