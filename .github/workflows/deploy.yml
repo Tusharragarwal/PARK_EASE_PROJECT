@@ -1,3 +1,4 @@
+# Name of the GitHub Actions deployment workflow
 name: Deploy
 on:
   push:

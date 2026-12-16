@@ -1,3 +1,4 @@
+# Name of the GitHub Actions rollback workflow
 name: Rollback
 on:
   workflow_dispatch:

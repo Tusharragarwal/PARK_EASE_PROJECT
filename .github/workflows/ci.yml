@@ -1,3 +1,4 @@
+# Name of the GitHub Actions workflow
 name: PR checks
 on:
   pull_request:
