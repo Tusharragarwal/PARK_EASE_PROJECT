@@ -1,0 +1,73 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+env:
+  AWS_DEFAULT_REGION: ap-south-1
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --check app.js && node --check logic.js && node --check test.js
+      - run: node test.js
+  deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      HOST: ${{ secrets.EC2_HOST }}
+      EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+      ARTIFACT_BUCKET: ${{ secrets.ARTIFACT_BUCKET }}
+      RECOVERY_BUCKET: ${{ secrets.RECOVERY_BUCKET }}
+      EVIDENCE_BUCKET: ${{ secrets.EVIDENCE_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Package release
+        run: |
+          VERSION=$(node -p "require('./version.json').version")
+          ID="parkease-v${VERSION}-${GITHUB_SHA::7}"
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          zip -q "$ID.zip" index.html style.css app.js logic.js facilities.json version.json
+          sha256sum "$ID.zip" > "$ID.zip.sha256"
+          printf '{"release":"%s","commit":"%s","time":"%s","run":"%s/%s/actions/runs/%s"}\n' "$ID" "$GITHUB_SHA" "$(date -u +%FT%TZ)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$ID.json"
+          cat "$ID.json"
+      - name: Upload to artifacts bucket
+        run: |
+          aws s3 cp "$ID.zip" "s3://$ARTIFACT_BUCKET/$ID.zip"
+          aws s3 cp "$ID.zip.sha256" "s3://$ARTIFACT_BUCKET/$ID.zip.sha256"
+      - name: Transfer to EC2
+        id: transfer
+        run: |
+          printf '%s\n' "$EC2_SSH_KEY" > key && chmod 600 key
+          scp -o StrictHostKeyChecking=no -o ConnectTimeout=20 -o ConnectionAttempts=5 -i key "$ID.zip" "ec2-user@$HOST:/tmp/"
+      - name: Release on EC2
+        id: release
+        run: ssh -o StrictHostKeyChecking=no -i key "ec2-user@$HOST" "/opt/release.sh /tmp/$ID.zip"
+      - name: Install Playwright
+        run: npm i playwright > /dev/null && npx playwright install --with-deps chromium
+      - name: Post-deployment smoke test
+        id: smoke
+        run: |
+          set -o pipefail
+          BASE_URL="http://$HOST" node tests/smoke.js | tee smoke.log
+      - name: Summary
+        if: always()
+        run: echo "Release $ID | commit $GITHUB_SHA | transfer=${{ steps.transfer.outcome }} release=${{ steps.release.outcome }} verification=${{ steps.smoke.outcome }}"
+      - name: Save verified release to recovery bucket
+        run: |
+          aws s3 cp "$ID.zip" "s3://$RECOVERY_BUCKET/$ID.zip"
+          aws s3 cp "$ID.zip.sha256" "s3://$RECOVERY_BUCKET/$ID.zip.sha256"
+          aws s3 cp "$ID.json" "s3://$RECOVERY_BUCKET/$ID.json"
+      - name: Save evidence
+        if: always()
+        run: |
+          aws s3 cp smoke.log "s3://$EVIDENCE_BUCKET/$ID-smoke.log" || true
+          aws s3 cp "$ID.json" "s3://$EVIDENCE_BUCKET/$ID.json" || true

@@ -1,0 +1,38 @@
+name: Rollback
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: "Verified release ID, e.g. parkease-v1.0.0-ab12cd3"
+        required: true
+env:
+  AWS_DEFAULT_REGION: ap-south-1
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    env:
+      ID: ${{ github.event.inputs.release_id }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      HOST: ${{ secrets.EC2_HOST }}
+      EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+      RECOVERY_BUCKET: ${{ secrets.RECOVERY_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch verified package from recovery bucket
+        run: |
+          aws s3 cp "s3://$RECOVERY_BUCKET/$ID.zip" .
+          aws s3 cp "s3://$RECOVERY_BUCKET/$ID.zip.sha256" .
+          sha256sum -c "$ID.zip.sha256"
+      - name: Transfer and release
+        run: |
+          printf '%s\n' "$EC2_SSH_KEY" > key && chmod 600 key
+          scp -o StrictHostKeyChecking=no -o ConnectTimeout=20 -o ConnectionAttempts=5 -i key "$ID.zip" "ec2-user@$HOST:/tmp/"
+          ssh -o StrictHostKeyChecking=no -i key "ec2-user@$HOST" "/opt/release.sh /tmp/$ID.zip"
+      - name: Install Playwright
+        run: npm i playwright > /dev/null && npx playwright install --with-deps chromium
+      - name: Verify recovery
+        run: BASE_URL="http://$HOST" node tests/smoke.js

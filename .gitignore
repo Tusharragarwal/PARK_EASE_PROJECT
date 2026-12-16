@@ -1,0 +1,9 @@
+node_modules/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+parkease-key
+*.pem
+package.json
+package-lock.json

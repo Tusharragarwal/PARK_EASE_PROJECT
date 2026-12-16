@@ -19,7 +19,7 @@ resource "aws_instance" "web" {
   vpc_security_group_ids      = [aws_security_group.web.id]
   key_name                    = aws_key_pair.deploy.key_name
   user_data_replace_on_change = true
-  tags = { Name = "parkease-${var.team}" }
+  tags                        = { Name = "parkease-${var.team}" }
 
   user_data = <<-EOF
     #!/bin/bash
