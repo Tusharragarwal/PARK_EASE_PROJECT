@@ -1,4 +1,3 @@
 provider "aws" {
-  region  = "ap-south-1"
-  profile = "participant35"
+  region  = "ap-south-1a"
 }
