@@ -66,5 +66,5 @@
     document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== v);
     if (h === 'find') $('find').scrollIntoView();
   };
-  window.onhashchange = route; route(); $('version').textContent = 'v1.0.0'; summary(); find(); mine();
+  window.onhashchange = route; route(); fetch('version.json').then(r => r.json()).then(v => { $('version').textContent = 'v' + v.version; });
 })();
