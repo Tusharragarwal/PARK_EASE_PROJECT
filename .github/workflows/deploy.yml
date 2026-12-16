@@ -2,8 +2,6 @@ name: Deploy
 on:
   push:
     branches: [main]
-env:
-  AWS_DEFAULT_REGION: ap-south-1
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -18,13 +16,8 @@ jobs:
     needs: validate
     runs-on: ubuntu-latest
     env:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      HOST: ${{ secrets.EC2_HOST }}
+      HOST: ${{ vars.EC2_HOST || secrets.EC2_HOST }}
       EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-      ARTIFACT_BUCKET: ${{ secrets.ARTIFACT_BUCKET }}
-      RECOVERY_BUCKET: ${{ secrets.RECOVERY_BUCKET }}
-      EVIDENCE_BUCKET: ${{ secrets.EVIDENCE_BUCKET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,15 +30,20 @@ jobs:
           echo "ID=$ID" >> "$GITHUB_ENV"
           zip -q "$ID.zip" index.html style.css app.js logic.js facilities.json version.json
           sha256sum "$ID.zip" > "$ID.zip.sha256"
-          printf '{"release":"%s","commit":"%s","time":"%s","run":"%s/%s/actions/runs/%s"}\n' "$ID" "$GITHUB_SHA" "$(date -u +%FT%TZ)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$ID.json"
+          printf '{"release":"%s","commit":"%s","time":"%s"}\n' "$ID" "$GITHUB_SHA" "$(date -u +%FT%TZ)" > "$ID.json"
           cat "$ID.json"
-      - name: Upload to artifacts bucket
-        run: |
-          aws s3 cp "$ID.zip" "s3://$ARTIFACT_BUCKET/$ID.zip"
-          aws s3 cp "$ID.zip.sha256" "s3://$ARTIFACT_BUCKET/$ID.zip.sha256"
+      - name: Save release package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-package
+          path: |
+            parkease-*.zip
+            parkease-*.sha256
+            parkease-*.json
       - name: Transfer to EC2
         id: transfer
         run: |
+          test -n "$HOST" || { echo "EC2_HOST is empty"; exit 1; }
           printf '%s\n' "$EC2_SSH_KEY" > key && chmod 600 key
           scp -o StrictHostKeyChecking=no -o ConnectTimeout=20 -o ConnectionAttempts=5 -i key "$ID.zip" "ec2-user@$HOST:/tmp/"
       - name: Release on EC2
@@ -58,16 +56,22 @@ jobs:
         run: |
           set -o pipefail
           BASE_URL="http://$HOST" node tests/smoke.js | tee smoke.log
-      - name: Summary
-        if: always()
-        run: echo "Release $ID | commit $GITHUB_SHA | transfer=${{ steps.transfer.outcome }} release=${{ steps.release.outcome }} verification=${{ steps.smoke.outcome }}"
-      - name: Save verified release to recovery bucket
-        run: |
-          aws s3 cp "$ID.zip" "s3://$RECOVERY_BUCKET/$ID.zip"
-          aws s3 cp "$ID.zip.sha256" "s3://$RECOVERY_BUCKET/$ID.zip.sha256"
-          aws s3 cp "$ID.json" "s3://$RECOVERY_BUCKET/$ID.json"
-      - name: Save evidence
+      - name: Release record
         if: always()
         run: |
-          aws s3 cp smoke.log "s3://$EVIDENCE_BUCKET/$ID-smoke.log" || true
-          aws s3 cp "$ID.json" "s3://$EVIDENCE_BUCKET/$ID.json" || true
+          {
+            echo "### Release record"
+            echo "- Release ID: $ID"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Time (UTC): $(date -u +%FT%TZ)"
+            echo "- File transfer: ${{ steps.transfer.outcome }}"
+            echo "- Release on server: ${{ steps.release.outcome }}"
+            echo "- Verification (smoke): ${{ steps.smoke.outcome }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Save smoke log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-log
+          path: smoke.log
+          if-no-files-found: ignore
